@@ -90,15 +90,26 @@ export default {
         }
 
         if (url.pathname === '/health') {
-            return json(200, {
+            const out = {
                 ok: true,
                 where: 'cloudflare-worker',
                 allowed: Object.keys(ALLOW).length,
-                /* откуда выходит Worker — это и есть проверка, видно ли нас
-                   сервису как «не Россия» */
                 colo: request.cf ? request.cf.colo : null,
-                country: request.cf ? request.cf.country : null
-            });
+                /* страна клиента — по ней Cloudflare выбирает узел */
+                client_country: request.cf ? request.cf.country : null
+            };
+            /* ?geo=1 — спрашиваем у внешнего сервиса, ИЗ КАКОЙ СТРАНЫ выходит
+               сам воркер. Именно это решает, пропустят ли нас OpenAI и Groq:
+               им важен не адрес клиента, а адрес, с которого пришёл запрос. */
+            if (url.searchParams.get('geo')) {
+                try {
+                    const r = await fetch('https://api.country.is/', { cf: { cacheTtl: 0 } });
+                    out.egress = await r.json();
+                } catch (e) {
+                    out.egress = { error: String(e && e.message || e).slice(0, 120) };
+                }
+            }
+            return json(200, out);
         }
 
         if (url.pathname === '/providers') {

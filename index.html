@@ -619,7 +619,7 @@
                     <div class="form-group">
                         <label for="proxyUrl">Мост (обход CORS) — можно оставить пустым</label>
                         <input type="url" id="proxyUrl" class="form-control"
-                               placeholder="https://адрес-машины/p" spellcheck="false" autocomplete="off">
+                               placeholder="https://most.kiber-most.workers.dev/p" spellcheck="false" autocomplete="off">
                         <div class="row" style="gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap">
                             <select id="proxyMode" class="form-control" style="max-width:220px" aria-label="Когда использовать мост">
                                 <option value="auto">Только если браузер заблокировал</option>
@@ -1025,8 +1025,9 @@
             'llama3.3': 128000, 'llama3.1': 128000, 'qwen': 131072, 'gpt-oss': 131072 };
 
         /* одна точка правды: номер версии виден в настройках, а не только в переписке */
-        const APP_VERSION = '6.6.0';
+        const APP_VERSION = '6.7.0';
         const VERSION_LOG = [
+            ['6.7.0', 'Мост развёрнут на Cloudflare и вписан по умолчанию: сервисы без CORS (Groq, Cerebras, Zhipu, GigaChat) и заблокированные по стране (OpenAI, Google) теперь работают без ручной настройки.'],
             ['6.6.0', 'Кибер-мост: настройка адреса CORS-прокси. Сервисы без CORS (Groq, Cerebras, Zhipu, GigaChat, OpenAI) теперь могут работать из браузера — мост повторяет запрос и возвращает ответ с правильными заголовками.'],
             ['6.5.0', 'Провайдеры Requesty (799 моделей) и Vercel AI Gateway, определение их ключей по началу строки. Ключи GigaChat, PlusVibe, Zhipu и VseGPT перепроверены живьём.'],
             ['6.4.1', 'Добавлен OVHcloud AI: 13 моделей в каталоге бесплатны, разговорная из них Olala-mini. Ключ нужен обязательно — без него проходит ровно один запрос на IP. GitHub Models помечен как закрытый: сервис выключен 30.07.2026.'],
@@ -4546,9 +4547,13 @@ function applyMode(name, silent, forcePrompt) {
            запрос к сервису и возвращает ответ с правильными заголовками.
            Адрес моста человек вписывает в настройках; ниже — три режима.
            ============================================================ */
+        /* 6.7.0: мост уже развёрнут на Cloudflare — адрес вписан по умолчанию,
+           чтобы не настраивать руками. Человек может стереть поле или выбрать
+           режим «не использовать», если этот мост недоступен. */
+        const DEFAULT_PROXY = 'https://most.kiber-most.workers.dev/p';
         function proxyBase() {
             const v = (ST.get('proxyUrl', '') || '').trim().replace(/\/+$/, '');
-            return v;
+            return v || DEFAULT_PROXY;
         }
         function proxyMode() { return ST.get('proxyMode', 'auto'); }   /* off | auto | always */
         function proxyOn() { return !!proxyBase() && proxyMode() !== 'off'; }

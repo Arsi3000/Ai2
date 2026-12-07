@@ -4,6 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
     <title>Free AI Chat — Agent Skills</title>
+    <!-- Устанавливается на телефон как приложение: иконка на экране «Домой», без адресной строки -->
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+    <meta name="theme-color" content="#0a0a0b" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Кибер-Чат">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <!-- Подсветка синтаксиса -->
     <!-- SRI: если файл на CDN подменят, браузер его не выполнит (и подсветка просто отключится) -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css"
@@ -978,8 +988,9 @@
             'llama3.3': 128000, 'llama3.1': 128000, 'qwen': 131072, 'gpt-oss': 131072 };
 
         /* одна точка правды: номер версии виден в настройках, а не только в переписке */
-        const APP_VERSION = '6.2.0';
+        const APP_VERSION = '6.3.0';
         const VERSION_LOG = [
+            ['6.3.0', 'Приложение ставится на телефон: иконка на экране «Домой», запуск без адресной строки, офлайн-оболочка. При выходе новой версии чат предлагает обновиться.'],
             ['6.2.0', 'Ключи закодированы: GitHub больше не блокирует заливку (Secret scanning искал строки sk-… и gsk_…). При старте ключи раскрываются в памяти, работают как раньше.'],
             ['6.1.0', 'Ключи вшиты в приложение: при старте пул заполняется сам, вставлять руками больше не нужно. Добавлен провайдер OpenAI, у DeepSeek актуальные модели.'],
             ['6.0.0', 'Агент: большой файл не влезает ни в одну модель — он режется на куски, раздаётся всем бесплатным сервисам параллельно, находки собираются в один отчёт. Плюс локальный сканер файла без сети.'],
@@ -5573,6 +5584,38 @@ function applyMode(name, silent, forcePrompt) {
             console.error('init:', e);
             try { showToast('Запуск с ошибкой: ' + e.message, 6000); } catch (_) {}
         });
+
+        /* 6.3.0: установка на телефон как приложение.
+           serviceWorker живёт только в защищённом контексте: https или localhost.
+           На file:// регистрация молча не делается — там ни кэша, ни установки нет. */
+        const pwaCanHttps = location.protocol === 'https:' ||
+                            location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+        const pwaStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+        if ('serviceWorker' in navigator && pwaCanHttps) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').then(reg => {
+                    /* новая версия уже лежит и ждёт — предлагаем перезагрузиться, а не подсовываем её молча */
+                    reg.addEventListener('updatefound', () => {
+                        const sw = reg.installing;
+                        if (!sw) return;
+                        sw.addEventListener('statechange', () => {
+                            if (sw.state === 'installed' && navigator.serviceWorker.controller) {
+                                showToast('Вышла новая версия чата', 12000, 'Обновить', () => location.reload());
+                            }
+                        });
+                    });
+                }).catch(e => console.warn('serviceWorker:', e));
+            });
+        }
+
+        /* «на экран Домой»: на iPhone установка руками через «Поделиться», подсказываем один раз */
+        if (!pwaStandalone && /iPhone|iPad|iPod/.test(navigator.userAgent) && pwaCanHttps && !localStorage.getItem('pwa.hintShown')) {
+            setTimeout(() => {
+                localStorage.setItem('pwa.hintShown', '1');
+                showToast('На экран «Домой»: Поделиться → «На экран Домой»', 9000);
+            }, 4000);
+        }
     </script>
 </body>
 </html>

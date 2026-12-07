@@ -591,6 +591,8 @@
                             <option value="deepinfra">DeepInfra (кредиты без карты)</option>
                             <option value="orcarouter">OrcaRouter (бесплатные модели)</option>
                             <option value="ovh">OVHcloud AI (13 моделей бесплатны)</option>
+                            <option value="requesty">Requesty (799 моделей, платно)</option>
+                            <option value="vercel">Vercel AI Gateway ($5/мес)</option>
                             <option value="github">GitHub Models — закрыт 30.07.2026</option>
                             <option value="plusvibe">PlusVibe (посредник, sk-pv-…)</option>
                             <option value="ollama">Ollama / LM Studio (локально)</option>
@@ -895,6 +897,13 @@
             local: { chat: null, models: null, auth: 'none', keyOptional: true, local: true,
                      defaultModels: ['SmolLM2-360M-Instruct-q4f16_1-MLC'] },
             /* бесплатно и без ключа вообще */
+            /* Requesty и Vercel AI Gateway: проверены живьём — CORS отдают, каталог большой.
+               Бесплатных моделей у Requesty нет (0 из 799), у Vercel бесплатный кредит
+               требует привязанной карты, поэтому в очереди они после всех остальных. */
+            requesty: { models: 'https://router.requesty.ai/v1/models', chat: 'https://router.requesty.ai/v1/chat/completions',
+                        auth: 'bearer', defaultModels: ['minimaxi/minimax-m4', 'tensorx/qwen4-35b-a3b'] },
+            vercel: { models: 'https://ai-gateway.vercel.sh/v1/models', chat: 'https://ai-gateway.vercel.sh/v1/chat/completions',
+                      auth: 'bearer', defaultModels: ['alibaba/qwen-3-14b'] },
             /* OVHcloud AI Endpoints: OpenAI-совместимый, CORS отдаёт (проверено живьём).
                Анонимно без ключа проходит ровно ОДИН запрос на IP, дальше 429 на три недели —
                поэтому ключ тут нужен, иначе сервис бесполезен. Бесплатных моделей в каталоге 13,
@@ -948,6 +957,9 @@
             bothub: 'BotHub — российский посредник с телеграм-ботом, оплата картой РФ. Ключ в личном кабинете.',
             local: 'Модель работает на самом телефоне: без интернета, без ключей, без отправки данных. Нужен Safari 26+ (iOS 26) или Chrome на Android 12+. Первый раз качается 200–400 МБ.',
             gigachat: 'GigaChat (Сбер). Ключ — это Authorization key из личного кабинета (длинная строка base64, часто с = на конце), не client_id по отдельности. Нужен сертификат Минцифры, установленный и ВКЛЮЧЁННЫЙ в «Доверие сертификатам». Модели GigaChat / GigaChat-Pro.',
+            requesty: 'Роутер на 799 моделей. Бесплатных моделей нет — нужен баланс.',
+            vercel: 'Бесплатный кредит $5/мес требует привязанной карты в панели Vercel.',
+            cloudflare: 'Нужен ещё и account id; из браузера не работает — Cloudflare не отдаёт CORS.',
             ovh: 'Ключ из проекта OVHcloud Public Cloud. Без ключа проходит ровно один запрос на IP, потом отказ на три недели.',
             pollinations: 'Вообще без ключа и регистрации. Бесплатно, работает из России, лимит запросов в минуту. Модель одна — openai-fast (gpt-oss-20b).',
             moonshot: 'Kimi (Moonshot, Китай). CORS есть, при регистрации дают стартовые кредиты. Ключ sk-… .',
@@ -998,8 +1010,9 @@
             'llama3.3': 128000, 'llama3.1': 128000, 'qwen': 131072, 'gpt-oss': 131072 };
 
         /* одна точка правды: номер версии виден в настройках, а не только в переписке */
-        const APP_VERSION = '6.4.1';
+        const APP_VERSION = '6.5.0';
         const VERSION_LOG = [
+            ['6.5.0', 'Провайдеры Requesty (799 моделей) и Vercel AI Gateway, определение их ключей по началу строки. Ключи GigaChat, PlusVibe, Zhipu и VseGPT перепроверены живьём.'],
             ['6.4.1', 'Добавлен OVHcloud AI: 13 моделей в каталоге бесплатны, разговорная из них Olala-mini. Ключ нужен обязательно — без него проходит ровно один запрос на IP. GitHub Models помечен как закрытый: сервис выключен 30.07.2026.'],
             ['6.4.0', 'Точный расчёт: примеры вроде «7-8=» считает код, а не модель — маленькая локальная модель вычитание не умеет и отвечала «7». Подсветка совпадения при переходе из поиска, починены два падения в списке чатов.'],
             ['6.3.0', 'Приложение ставится на телефон: иконка на экране «Домой», запуск без адресной строки, офлайн-оболочка. При выходе новой версии чат предлагает обновиться.'],
@@ -2898,7 +2911,7 @@ function applyMode(name, silent, forcePrompt) {
             zhipu: 'Zhipu GLM', siliconflow: 'SiliconFlow', vsegpt: 'VseGPT',
             proxyapi: 'ProxyAPI', bothub: 'BotHub', sk: 'DeepSeek/Qwen?', orvse: 'OpenRouter/VseGPT?', unknown: 'выберите сервис',
             gigachat: 'GigaChat', local: 'Локально (без сети)', pollinations: 'Pollinations (без ключа)', moonshot: 'Kimi / Moonshot', stepfun: 'StepFun', hunyuan: 'Tencent Hunyuan',
-            deepinfra: 'DeepInfra', orcarouter: 'OrcaRouter', polza: 'Polza AI', openai: 'OpenAI', ovh: 'OVHcloud AI'
+            deepinfra: 'DeepInfra', orcarouter: 'OrcaRouter', polza: 'Polza AI', openai: 'OpenAI', ovh: 'OVHcloud AI', requesty: 'Requesty', vercel: 'Vercel AI Gateway'
         };
 
         /* от быстрого к медленному: Cerebras и Groq отвечают за доли секунды,
@@ -2907,7 +2920,7 @@ function applyMode(name, silent, forcePrompt) {
         /* local — последним: он медленнее облака, но работает, когда сети нет */
         const FAST_ORDER = ['cerebras', 'groq', 'gigachat', 'pollinations', 'google', 'mistral', 'zhipu', 'siliconflow', 'qwen', 'github',
                             'moonshot', 'stepfun', 'hunyuan', 'deepinfra', 'orcarouter', 'ovh', 'vsegpt', 'proxyapi', 'bothub', 'polza',
-                            'openrouter', 'deepseek', 'plusvibe', 'ollama', 'custom', 'local'];
+                            'openrouter', 'deepseek', 'plusvibe', 'requesty', 'vercel', 'ollama', 'custom', 'local'];
 
         /* что пробовать у провайдера, если список моделей ещё не загружали:
            первая — самая быстрая и бесплатная, вторая — запасная */
@@ -3008,6 +3021,9 @@ function applyMode(name, silent, forcePrompt) {
             [/^sk-or-v1-[a-f0-9]{32,}$/i, 'openrouter'],
             [/^sk-or-[A-Za-z0-9\-_]{16,}$/i, 'orvse'],       /* похоже на оба — проверим оба */
             [/^sk-pv-[A-Za-z0-9]+/i, 'plusvibe'],
+            [/^rqsty-sk-/i, 'requesty'],
+            [/^vck_[A-Za-z0-9]{20,}/i, 'vercel'],
+            [/^cfut_[A-Za-z0-9]{20,}/i, 'cloudflare'],
             [/^(?:ghp_|github_pat_)[A-Za-z0-9_]{20,}/, 'github'],
             [/^sk-ant-[A-Za-z0-9\-_]{20,}/i, 'anthropic'],
             [/^sk-(?:proj|svcacct|admin)-[A-Za-z0-9\-_]{20,}/i, 'openai'],
@@ -3194,7 +3210,7 @@ function applyMode(name, silent, forcePrompt) {
            Из HTML сперва убираем теги: человек присылает именно такую выгрузку. */
         /* Ключ ли это: спрашиваем у самих правил распознавания, а не у списка префиксов.
            Список префиксов отбрасывал Zhipu (hex32.секрет) и GigaChat (base64 с ==). */
-        const KNOWN_PREFIX = /^(gsk_|sk-or-|sk-pv-|sk-ant-|sk-(?:proj|svcacct|admin)-|sk-|AIza|AQ\.|csk-|ghp_|github_pat_)/;
+        const KNOWN_PREFIX = /^(gsk_|sk-or-|sk-pv-|sk-ant-|sk-(?:proj|svcacct|admin)-|sk-|AIza|AQ\.|csk-|ghp_|github_pat_|rqsty-sk-|vck_|cfut_)/;
         function looksLikeKey(v) {
             if (KNOWN_PREFIX.test(v)) return true;
             if (/^[A-Za-z0-9]{32}$/.test(v)) return true;

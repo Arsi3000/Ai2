@@ -574,6 +574,7 @@
                             <option value="gigachat">GigaChat (Сбер, сертификат Минцифры)</option>
                             <option value="zhipu">Zhipu GLM (Китай, бесплатные flash)</option>
                             <option value="siliconflow">SiliconFlow (Китай, есть бесплатные)</option>
+                            <option value="modelscope">ModelScope / 魔搭 (2000 вызовов в сутки)</option>
                             <option value="vsegpt">VseGPT (Россия, карта РФ)</option>
                             <option value="proxyapi">ProxyAPI (Россия, карта РФ)</option>
                             <option value="bothub">BotHub (Россия, карта РФ)</option>
@@ -900,6 +901,15 @@
             siliconflow: { models: 'https://api.siliconflow.cn/v1/models', chat: 'https://api.siliconflow.cn/v1/chat/completions',
                            auth: 'bearer', alt: 'https://api.siliconflow.com/v1/chat/completions',
                            altModels: 'https://api.siliconflow.com/v1/models', altCodes: [401, 403, 500, 503] },
+            /* ModelScope (魔搭, живёт под Alibaba Cloud): OpenAI-совместимый API-Inference.
+               Проверено 07.12.2026: GET /v1/models отдаёт 40 моделей БЕЗ ключа, CORS — ACAO: *,
+               preflight 204. Токен вида ms-… выдаётся на modelscope.cn/my/myaccesstoken
+               (страница открывается только в версии для ПК), зовётся Bearer как обычный ключ.
+               Важно: чат-запрос требует привязки аккаунта Alibaba Cloud с китайской верификацией,
+               иначе 403 «Please bind your Alibaba Cloud account before use». */
+            modelscope: { models: 'https://api-inference.modelscope.cn/v1/models',
+                          chat: 'https://api-inference.modelscope.cn/v1/chat/completions', auth: 'bearer',
+                          defaultModels: ['Qwen/Qwen3.8-Flash-Next', 'deepseek-ai/DeepSeek-V4.1-Flash', 'ZhipuAI/GLM-4.7-Flash'] },
             vsegpt: { models: 'https://api.vsegpt.ru/v1/models', chat: 'https://api.vsegpt.ru/v1/chat/completions', auth: 'bearer' },
             proxyapi: { models: 'https://api.proxyapi.ru/openai/v1/models', chat: 'https://api.proxyapi.ru/openai/v1/chat/completions', auth: 'bearer' },
             bothub: { models: 'https://bothub.chat/api/v2/openai/v1/models', chat: 'https://bothub.chat/api/v2/openai/v1/chat/completions', auth: 'bearer' },
@@ -966,6 +976,7 @@
             plusvibe: 'Посредник с бесплатной моделью deepseek-v4-flash-0731:free. Ключ вида sk-pv-.',
             ollama: 'Локально, без ключа. Нужен запущенный ollama и OLLAMA_ORIGINS с адресом этой страницы. С телефона не работает: localhost — это сам телефон.',
             zhipu: 'Zhipu (GLM) — Китай. glm-4.5-flash и glm-4-flash бесплатны. Ключ вида id.секрет, регистрация на bigmodel.cn без карты. Работает без VPN, CORS есть.',
+            modelscope: 'ModelScope (魔搭, Alibaba Cloud) — 40 моделей, CORS есть, из РФ без VPN. Токен ms-… со страницы modelscope.cn/my/myaccesstoken (открывается только в версии для ПК). Без привязки аккаунта Alibaba Cloud с китайской верификацией чат отвечает 403 Please bind your Alibaba Cloud account.',
             siliconflow: 'SiliconFlow — Китай. Ключ sk-…, без карты, CORS есть. Бесплатны Qwen3-8B, Qwen2.5-7B, DeepSeek-R1-Distill-7B; Coder-модели по прайсу платные (Coder-30B ≈ $0.07/$0.28 за 1М токенов).',
             vsegpt: 'VseGPT — российский посредник, оплата картой РФ. Один ключ на Gemini/Claude/GPT/DeepSeek. Ключ вида sk-or-v1-… .',
             proxyapi: 'ProxyAPI — российский посредник, оплата картой РФ, есть пробный баланс. Ключ sk-… .',
@@ -1025,8 +1036,9 @@
             'llama3.3': 128000, 'llama3.1': 128000, 'qwen': 131072, 'gpt-oss': 131072 };
 
         /* одна точка правды: номер версии виден в настройках, а не только в переписке */
-        const APP_VERSION = '6.7.0';
+        const APP_VERSION = '6.8.0';
         const VERSION_LOG = [
+            ['6.8.0', 'Добавлен ModelScope (魔搭, Alibaba Cloud): 40 моделей, CORS отдаёт, токен ms-… определяется автоматически. Учтите: для чата нужна привязка аккаунта Alibaba Cloud с китайской верификацией, иначе сервис отвечает 403.'],
             ['6.7.0', 'Мост развёрнут на Cloudflare и вписан по умолчанию: сервисы без CORS (Groq, Cerebras, Zhipu, GigaChat) и заблокированные по стране (OpenAI, Google) теперь работают без ручной настройки.'],
             ['6.6.0', 'Кибер-мост: настройка адреса CORS-прокси. Сервисы без CORS (Groq, Cerebras, Zhipu, GigaChat, OpenAI) теперь могут работать из браузера — мост повторяет запрос и возвращает ответ с правильными заголовками.'],
             ['6.5.0', 'Провайдеры Requesty (799 моделей) и Vercel AI Gateway, определение их ключей по началу строки. Ключи GigaChat, PlusVibe, Zhipu и VseGPT перепроверены живьём.'],
@@ -2954,14 +2966,14 @@ function applyMode(name, silent, forcePrompt) {
             zhipu: 'Zhipu GLM', siliconflow: 'SiliconFlow', vsegpt: 'VseGPT',
             proxyapi: 'ProxyAPI', bothub: 'BotHub', sk: 'DeepSeek/Qwen?', orvse: 'OpenRouter/VseGPT?', unknown: 'выберите сервис',
             gigachat: 'GigaChat', local: 'Локально (без сети)', pollinations: 'Pollinations (без ключа)', moonshot: 'Kimi / Moonshot', stepfun: 'StepFun', hunyuan: 'Tencent Hunyuan',
-            deepinfra: 'DeepInfra', orcarouter: 'OrcaRouter', polza: 'Polza AI', openai: 'OpenAI', ovh: 'OVHcloud AI', requesty: 'Requesty', vercel: 'Vercel AI Gateway'
+            deepinfra: 'DeepInfra', orcarouter: 'OrcaRouter', polza: 'Polza AI', openai: 'OpenAI', ovh: 'OVHcloud AI', requesty: 'Requesty', vercel: 'Vercel AI Gateway', modelscope: 'ModelScope (魔搭)'
         };
 
         /* от быстрого к медленному: Cerebras и Groq отвечают за доли секунды,
            у Gemini и Mistral щедрые бесплатные лимиты, OpenRouter — запасной,
            DeepSeek и PlusVibe — когда есть баланс. */
         /* local — последним: он медленнее облака, но работает, когда сети нет */
-        const FAST_ORDER = ['cerebras', 'groq', 'gigachat', 'pollinations', 'google', 'mistral', 'zhipu', 'siliconflow', 'qwen', 'github',
+        const FAST_ORDER = ['cerebras', 'groq', 'gigachat', 'pollinations', 'google', 'mistral', 'zhipu', 'siliconflow', 'modelscope', 'qwen', 'github',
                             'moonshot', 'stepfun', 'hunyuan', 'deepinfra', 'orcarouter', 'ovh', 'vsegpt', 'proxyapi', 'bothub', 'polza',
                             'openrouter', 'deepseek', 'plusvibe', 'requesty', 'vercel', 'ollama', 'custom', 'local'];
 
@@ -2982,6 +2994,7 @@ function applyMode(name, silent, forcePrompt) {
             /* порядок = приоритет: сначала то, что точно бесплатно */
             siliconflow: ['Qwen/Qwen3-8B', 'Qwen/Qwen2.5-7B-Instruct', 'deepseek-ai/DeepSeek-R1-Distill-Qwen-7B'],
             zhipu: ['glm-4-flash', 'glm-4.5-flash'],
+            modelscope: ['Qwen/Qwen3.8-Flash-Next', 'deepseek-ai/DeepSeek-V4.1-Flash', 'ZhipuAI/GLM-4.7-Flash'],
             vsegpt: ['openai/gpt-4o-mini', 'anthropic/claude-3.5-haiku'],
             proxyapi: ['gpt-4o-mini', 'gpt-4o'],
             bothub: ['gpt-4o-mini', 'claude-3-5-sonnet'],
@@ -3054,6 +3067,7 @@ function applyMode(name, silent, forcePrompt) {
 
 
         const KEY_RULES = [
+            [/^ms-[A-Za-z0-9]{16,}$/, 'modelscope'],      /* 魔搭 Access Token */
             [/^sk-ms-[A-Za-z0-9]{16,}$/i, 'moonshot'],        /* Kimi: новая консоль */
             [/^sk-di-[A-Za-z0-9]{16,}$/i, 'deepinfra'],
             [/^sk-orca-[A-Za-z0-9]{16,}$/i, 'orcarouter'],
@@ -3253,7 +3267,7 @@ function applyMode(name, silent, forcePrompt) {
            Из HTML сперва убираем теги: человек присылает именно такую выгрузку. */
         /* Ключ ли это: спрашиваем у самих правил распознавания, а не у списка префиксов.
            Список префиксов отбрасывал Zhipu (hex32.секрет) и GigaChat (base64 с ==). */
-        const KNOWN_PREFIX = /^(gsk_|sk-or-|sk-pv-|sk-ant-|sk-(?:proj|svcacct|admin)-|sk-|AIza|AQ\.|csk-|ghp_|github_pat_|rqsty-sk-|vck_|cfut_)/;
+        const KNOWN_PREFIX = /^(ms-|gsk_|sk-or-|sk-pv-|sk-ant-|sk-(?:proj|svcacct|admin)-|sk-|AIza|AQ\.|csk-|ghp_|github_pat_|rqsty-sk-|vck_|cfut_)/;
         function looksLikeKey(v) {
             if (KNOWN_PREFIX.test(v)) return true;
             if (/^[A-Za-z0-9]{32}$/.test(v)) return true;

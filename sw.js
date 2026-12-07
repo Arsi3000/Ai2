@@ -1,6 +1,6 @@
 /* Офлайн-оболочка: сам чат открывается без сети.
    Веса локальной модели кэширует WebLLM своим слоем, здесь их не трогаем. */
-const CACHE = 'aichat-shell-v3';
+const CACHE = 'aichat-shell-v4';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

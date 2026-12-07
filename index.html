@@ -451,6 +451,7 @@
                        cursor: pointer; display: none; z-index: 20; font-size: 14px; line-height: 1; padding: 0; }
         .scroll-down:hover { border-color: var(--accent); }
         .scroll-down.show { display: block; }
+        mark.search-hit { background: #ffd60a55; color: inherit; border-radius: 3px; padding: 0 1px; }
         .message.flash { animation: flash 1.6s ease; border-radius: 16px; }
         @keyframes flash { 0%, 100% { background: transparent; } 25% { background: color-mix(in srgb, var(--accent) 22%, transparent); } }
         .drawer-hit { display: block; width: calc(100% - 16px); margin: 0 8px 2px; padding: 8px 15px;
@@ -988,8 +989,9 @@
             'llama3.3': 128000, 'llama3.1': 128000, 'qwen': 131072, 'gpt-oss': 131072 };
 
         /* одна точка правды: номер версии виден в настройках, а не только в переписке */
-        const APP_VERSION = '6.3.0';
+        const APP_VERSION = '6.4.0';
         const VERSION_LOG = [
+            ['6.4.0', 'Точный расчёт: примеры вроде «7-8=» считает код, а не модель — маленькая локальная модель вычитание не умеет и отвечала «7». Подсветка совпадения при переходе из поиска, починены два падения в списке чатов.'],
             ['6.3.0', 'Приложение ставится на телефон: иконка на экране «Домой», запуск без адресной строки, офлайн-оболочка. При выходе новой версии чат предлагает обновиться.'],
             ['6.2.0', 'Ключи закодированы: GitHub больше не блокирует заливку (Secret scanning искал строки sk-… и gsk_…). При старте ключи раскрываются в памяти, работают как раньше.'],
             ['6.1.0', 'Ключи вшиты в приложение: при старте пул заполняется сам, вставлять руками больше не нужно. Добавлен провайдер OpenAI, у DeepSeek актуальные модели.'],
@@ -1515,8 +1517,10 @@
                 if (!q) return true;
                 if ((t.title || '').toLowerCase().includes(q)) return true;
                 return (t.messages || []).some(m => {
+                    /* content бывает строкой, массивом частей или чем-то ещё после импорта:
+                       без Array.isArray здесь падало на m.content.filter */
                     const c = typeof m.content === 'string' ? m.content
-                        : m.content.filter(x => x.type === 'text').map(x => x.text).join(' ');
+                        : (Array.isArray(m.content) ? m.content.filter(x => x && x.type === 'text').map(x => x.text || '').join(' ') : '');
                     return (c || '').toLowerCase().includes(q);
                 });
             });
@@ -1578,7 +1582,40 @@ function jumpToMessage(index, query) {
             el.classList.remove('flash');
             void el.offsetWidth;
             el.classList.add('flash');
-            setTimeout(() => { el.classList.remove('flash'); el.style.contentVisibility = ''; }, 1800);
+
+            /* query раньше принимался и игнорировался: переход из поиска не подсвечивал,
+               где именно совпадение. Теперь подсвечиваем первое вхождение и снимаем через 2 с. */
+            let mark = null;
+            const q = (query || '').trim();
+            if (q.length > 1) {
+                const body = el.querySelector('.message-content') || el;
+                const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+                const needle = q.toLowerCase();
+                let node = null;
+                while ((node = walker.nextNode())) {
+                    const i = (node.nodeValue || '').toLowerCase().indexOf(needle);
+                    if (i >= 0 && node.parentNode && !node.parentNode.closest('script,style')) {
+                        try {
+                            const r = document.createRange();
+                            r.setStart(node, i); r.setEnd(node, Math.min(node.nodeValue.length, i + q.length));
+                            mark = document.createElement('mark');
+                            mark.className = 'search-hit';
+                            r.surroundContents(mark);
+                        } catch (e) { mark = null; }
+                        break;
+                    }
+                }
+            }
+            setTimeout(() => {
+                el.classList.remove('flash');
+                el.style.contentVisibility = '';
+                if (mark && mark.parentNode) {
+                    const parent = mark.parentNode;
+                    while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
+                    parent.removeChild(mark);
+                    parent.normalize();
+                }
+            }, 2000);
         }
 
         /* ============================================================
@@ -2296,12 +2333,115 @@ function jumpToMessage(index, query) {
 
         function updateSendState() {
             if (!els.sendBtn) return;
-            const ok = state.keyStatus === 'valid';
+            /* раньше здесь объявлялась ok и не использовалась, а подсказка требовала ключ
+               даже когда работает очередь без ключей (Pollinations) — кнопка активна, а текст врёт */
             const ready = canSend() && !state.isGenerating;
             els.sendBtn.disabled = !ready;
-            els.sendBtn.title = state.status === 'loading' ? 'Жду ответа…' : ready ? 'Отправить (Ctrl+Enter)'
+            els.sendBtn.title = state.status === 'loading' ? 'Жду ответа…'
+                : ready ? 'Отправить (Ctrl+Enter)'
                 : state.keyStatus === 'checking' ? 'Проверяю ключ…'
+                : routeReady() ? 'Выберите модель'
                 : 'Проверьте ключ и выберите модель';
+        }
+
+
+        /* ============================================================
+           ТОЧНЫЙ РАСЧЁТ (6.4.0)
+           Модель на 0.5B не умеет вычитать: «7-8=» она продолжает как текст и
+           отвечает «7». Арифметику считает код, а не языковая модель — быстро,
+           офлайн и всегда верно. Считаем только если вся строка это выражение.
+           ============================================================ */
+        function calcTokenize(src) {
+            /* нормализуем то, что люди и модели пишут вместо знаков */
+            const t = src
+                .replace(/[×х]/gi, '*').replace(/[÷:]/g, '/')
+                .replace(/[−–—]/g, '-').replace(/\s+/g, '')
+                .replace(/,/g, '.')
+                .replace(/\^/g, '^');
+            const out = [];
+            let i = 0;
+            while (i < t.length) {
+                const ch = t[i];
+                if (/[0-9.]/.test(ch)) {
+                    let j = i;
+                    while (j < t.length && /[0-9.]/.test(t[j])) j++;
+                    const num = t.slice(i, j);
+                    if ((num.match(/\./g) || []).length > 1) return null;
+                    out.push({ t: 'num', v: parseFloat(num) });
+                    i = j;
+                } else if ('+-*/%^()'.includes(ch)) {
+                    out.push({ t: ch });
+                    i++;
+                } else return null;
+            }
+            return out;
+        }
+
+        function calcEval(tokens) {
+            let p = 0;
+            const peek = () => tokens[p];
+            function primary() {
+                const tk = tokens[p];
+                if (!tk) throw new Error('конец');
+                if (tk.t === 'num') { p++; return tk.v; }
+                if (tk.t === '(') {
+                    p++;
+                    const v = expr();
+                    if (!tokens[p] || tokens[p].t !== ')') throw new Error('скобка');
+                    p++;
+                    return v;
+                }
+                if (tk.t === '-') { p++; return -primary(); }
+                if (tk.t === '+') { p++; return primary(); }
+                throw new Error('токен');
+            }
+            function power() {
+                const base = primary();
+                if (peek() && peek().t === '^') { p++; return Math.pow(base, power()); }
+                return base;
+            }
+            function term() {
+                let v = power();
+                while (peek() && '*/%'.includes(peek().t)) {
+                    const op = tokens[p++].t;
+                    const r = power();
+                    if (op === '*') v *= r;
+                    else if (op === '/') { if (r === 0) throw new Error('деление на ноль'); v /= r; }
+                    else v %= r;
+                }
+                return v;
+            }
+            function expr() {
+                let v = term();
+                while (peek() && (peek().t === '+' || peek().t === '-')) {
+                    const op = tokens[p++].t;
+                    const r = term();
+                    v = op === '+' ? v + r : v - r;
+                }
+                return v;
+            }
+            const val = expr();
+            if (p !== tokens.length) throw new Error('хвост');
+            return val;
+        }
+
+        /* Возвращает {expr, value} или null. Никакого eval — свой разбор. */
+        function calcTry(text) {
+            if (!text || text.length > 120) return null;
+            /* только выражение: цифры, знаки, скобки, пробелы. Буквы — уже не пример */
+            let src = String(text).trim()
+                .replace(/[=?]+$/, '')          /* «7-8=» и «сколько?» хвостом */
+                .replace(/^\s*(?:сколько\s+(?:будет|это)\s*|посчитай\s*|вычисли\s*)/i, '');
+            if (/[A-Za-zА-Яа-я]/.test(src)) return null;
+            if (!/[+\-*/%^×÷:]/.test(src)) return null;
+            const tokens = calcTokenize(src);
+            if (!tokens || tokens.length < 3) return null;
+            try {
+                const value = calcEval(tokens);
+                if (!isFinite(value)) return null;
+                const rounded = Math.abs(value) < 1e15 ? +value.toFixed(10) : value;
+                return { expr: src.replace(/\s+/g, ' '), value: rounded };
+            } catch (e) { return null; }
         }
 
         function estimateTokens(text) {
@@ -3447,7 +3587,9 @@ function applyMode(name, silent, forcePrompt) {
             const engine = await localReady(model, page);
             routeShow('⏳ локальная модель думает', '');
             let text = '', finish = 'stop', usage = null;
-            const chunks = await engine.chat.completions.create({ messages, stream: true, temperature: 0.7 });
+            /* 0.7 для модели на 0.5B — это лотерея: она уходила в случайный текст.
+               Для коротких точных ответов нужна низкая температура. */
+            const chunks = await engine.chat.completions.create({ messages, stream: true, temperature: 0.2 });
             for await (const ch of chunks) {
                 if (signal && signal.aborted) { try { engine.interruptGenerate(); } catch (e) {} throw Object.assign(new Error('Остановлено'), { name: 'AbortError' }); }
                 const d = ch.choices && ch.choices[0] && ch.choices[0].delta && ch.choices[0].delta.content;
@@ -4647,6 +4789,22 @@ function applyMode(name, silent, forcePrompt) {
             let hardStop = setTimeout(() => controller.abort(), 120000);
 
             try {
+                /* 6.4.0: маленькая локальная модель не вычитает числа — «7-8=» она
+                   продолжала как текст и отвечала «7». Арифметику считаем кодом,
+                   модель даже не зовём: быстро, офлайн и без вранья. */
+                if (!attachments.length && !state.pillAgent &&
+                    (els.provider.value === 'local' || els.provider.value === 'ollama' || netMode() === 'offline')) {
+                    const calc = calcTry(text);
+                    if (calc) {
+                        const answer = String(calc.value);
+                        routeShow('🧮 посчитал на устройстве, без модели', 'ok');
+                        assistantContentDiv.textContent = answer;
+                        fullText = answer;
+                        assistantMsgDiv.classList.remove('streaming');
+                        return;
+                    }
+                }
+
                 if (attachments.length > 0) {
                     userContent = [];
                     if (text) userContent.push({ type: 'text', text });
@@ -5576,7 +5734,9 @@ function applyMode(name, silent, forcePrompt) {
             agentRun, agentScan, agentSplit, agentParse, agentMerge, agentPool, agentReport,
             get agentBusy() { return agentBusy; }, agentContinue, agentAskChunk,
             get embedded() { return EMBEDDED_KEYS_ENC.map(([p, b]) => [p, embeddedDecode(b)]); },
-            get agentLast() { return agentLast; }
+            get agentLast() { return agentLast; },
+            /* 6.4.0: точный расчёт — снаружи видно, что именно считается кодом, а не моделью */
+            calcTry
         };
 
         init().catch(e => {

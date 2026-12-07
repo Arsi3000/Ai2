@@ -2791,35 +2791,20 @@ function applyMode(name, silent, forcePrompt) {
            (GitHub Pages, публичный репозиторий) — ключи станут чужими.
            Чтобы убрать: удали строку EMBEDDED_KEYS_ENABLED или весь блок.
            ============================================================ */
-        const EMBEDDED_KEYS_ENABLED = true;
-        /* Ключи лежат в закодированном виде, а не открытым текстом.
-           Причина простая: GitHub при заливке сканирует файл и блокирует push,
-           как только видит строку вида sk-… или gsk_… (Secret scanning).
-           Здесь каждая строка — base64 от «ключ XOR шифр», поэтому шаблона
-           в файле нет, а приложение раскрывает ключ в памяти при старте.
-
-           Это НЕ защита: любой, у кого есть файл, раскроет ключи за минуту.
-           Смысл только в том, чтобы файл можно было выложить, не отзывая
-           все ключи. Если репозиторий публичный — сначала выключите это:
-           EMBEDDED_KEYS_ENABLED = false, иначе ключи станут чужими. */
-        const EMBEDDED_KEYS_SALT = 'k1ber4gent';
+        /* ============================================================
+           ПУБЛИЧНАЯ ВЕРСИЯ — БЕЗ КЛЮЧЕЙ
+           Этот файл можно выкладывать в открытый репозиторий и на GitHub Pages:
+           в нём нет ни одного ключа, ни в открытом виде, ни в закодированном.
+           Ключи вводятся в настройках (⚙️ → вкладка «Ключи»), и если поставить
+           галочку «помнить на этом устройстве» — больше их вводить не придётся.
+           Без ключей сразу работает Pollinations: бесплатно, без регистрации.
+           ============================================================ */
+        const EMBEDDED_KEYS_ENABLED = false;
+        const EMBEDDED_KEYS_SALT = '';
         const EMBEDDED_KEYS_ENC = [
-            ['groq', 'DEIJOgYCBSdXHjprMS8CYhQSGQwcWiEzJXMDHAxHLWgNUzx3LRwFDlhIFAomeyIPP0Eedi48HF0='],
-            ['google', 'KmBMJBAMNStYOCNHUA9GVkofGQAZVwssPA0FESUbIEgoNx9bBjopIiZuOxULZyIDV0MyRhU='],
-            ['plusvibe', 'GFpPFQQZA1FfQw9SUQARV1BVXkIIVwRRQwZTAV0RUwhVBEUEAlU='],
-            ['plusvibe', 'GFpPFQQZBgFfQQgGVlYXBFJXVkFaBgQDEwADVAhDXlNQAEtQXwQ='],
-            ['zhipu', 'WlRRV0oDBFQMRVhUVlcTVQUEDRBSBgFcSgMDXV1ECQZMPz9iNCMEHwVXIV0jVgMOXQ=='],
-            ['zhipu', 'XQlUXUAGVlRbFwoDVlQRDV5UVkReCVdcQwVXUg1NCFNMDhVHEAIYLlNnFSw5ZiULKQ=='],
-            ['vsegpt', 'GFpPCgAZEQwdWQ8CW1IXUkpTCxAKCVFdQFdXA19ACQADBkoMBlJeEA1VVlBEBwUEWEdTUgYHSgRfU11FDgAHBkcEVwFfRFMDBlMWBlZcWUAN'],
-            ['moonshot', 'GFpPCAEZEQ0HAR4CBwJGewFXWAYGYDg3BUBRFVoCA1czDQR2VF0PDiBTVAYrRy9TVjogBQMsHXc2VTtDIVA='],
-            ['deepinfra', 'GFpPARsZLRFdLFxABlw5TBArACJfByoOEGZVC1oMCl5bIBZ5NQ0='],
-            ['orcarouter', 'GFpPCgBXBkgrBQRfLBBKRCEpGCcoaA5VQEMsIF1ECn0WJj54LhU5ODlYKiQqXj9dCQIN'],
-            ['deepseek', 'GFpPVBQHUAFbFV8BUgMQAFdXWEwIA1VcQldXU1xNW1RWVUs='],
-            ['gigachat', 'MlwrVihwNQw0MDJFLSE/TT0mXkQmAytRPmMuHTceKkU4DxUBKiEnQSR1Ox8rTgMMIRk6RiwxGQY9MSdBJ2UzVT8GKhEgMD1ZOAxCAD0hJB4nZjgMK2ALDDceJgU7VzsBKgJTSQ=='],
-            ['openai', 'GFpPFQBbDUgjRwl+KCZCBQI8OT8gCS0jCHAQAFZMEUMKFUdmAxFDKzwALwgBeSI2GB4GQi1dBmwjISssI3hVXQd4MyoGFRh5EC4kRwwHWhk5XjZWMFgFDig+E0taCgVHCAk/HSx2Gi8HBS8HXg4PdTc2OhkSChxZHUIJFDNHN1cIBwUGKTAKRiUKBD5ecxEUFnE9BA04AXUMBBFgJV0XIFJXWiQ='],
+            /* намеренно пусто: личная версия с ключами — отдельный файл Ai2-личный.html */
         ];
 
-        /* base64 → XOR → строка. Ключи состоят из ASCII, поэтому побайтово. */
         function embeddedDecode(b64) {
             try {
                 const raw = atob(b64);

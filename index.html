@@ -590,7 +590,8 @@
                             <option value="hunyuan">Tencent Hunyuan (Китай)</option>
                             <option value="deepinfra">DeepInfra (кредиты без карты)</option>
                             <option value="orcarouter">OrcaRouter (бесплатные модели)</option>
-                            <option value="github">GitHub Models (нужен прокси)</option>
+                            <option value="ovh">OVHcloud AI (13 моделей бесплатны)</option>
+                            <option value="github">GitHub Models — закрыт 30.07.2026</option>
                             <option value="plusvibe">PlusVibe (посредник, sk-pv-…)</option>
                             <option value="ollama">Ollama / LM Studio (локально)</option>
                             <option value="custom">Другой (OpenAI-совместимый)</option>
@@ -894,6 +895,13 @@
             local: { chat: null, models: null, auth: 'none', keyOptional: true, local: true,
                      defaultModels: ['SmolLM2-360M-Instruct-q4f16_1-MLC'] },
             /* бесплатно и без ключа вообще */
+            /* OVHcloud AI Endpoints: OpenAI-совместимый, CORS отдаёт (проверено живьём).
+               Анонимно без ключа проходит ровно ОДИН запрос на IP, дальше 429 на три недели —
+               поэтому ключ тут нужен, иначе сервис бесполезен. Бесплатных моделей в каталоге 13,
+               но разговорная из них одна — Olala-mini. Её и ставим по умолчанию. */
+            ovh: { models: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/models',
+                   chat: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', auth: 'bearer',
+                   defaultModels: ['Olala-v1.0-mini-7A1B', 'Qwen3Guard-Gen-8B', 'Mistral-Small-3.2-24B-Instruct-2506'] },
             pollinations: { models: 'https://text.pollinations.ai/models', chat: 'https://text.pollinations.ai/openai',
                             auth: 'none', keyOptional: true, defaultModels: ['openai-fast'] },
             /* Китай: CORS есть, регистрация по телефону, стартовые бесплатные кредиты */
@@ -940,6 +948,7 @@
             bothub: 'BotHub — российский посредник с телеграм-ботом, оплата картой РФ. Ключ в личном кабинете.',
             local: 'Модель работает на самом телефоне: без интернета, без ключей, без отправки данных. Нужен Safari 26+ (iOS 26) или Chrome на Android 12+. Первый раз качается 200–400 МБ.',
             gigachat: 'GigaChat (Сбер). Ключ — это Authorization key из личного кабинета (длинная строка base64, часто с = на конце), не client_id по отдельности. Нужен сертификат Минцифры, установленный и ВКЛЮЧЁННЫЙ в «Доверие сертификатам». Модели GigaChat / GigaChat-Pro.',
+            ovh: 'Ключ из проекта OVHcloud Public Cloud. Без ключа проходит ровно один запрос на IP, потом отказ на три недели.',
             pollinations: 'Вообще без ключа и регистрации. Бесплатно, работает из России, лимит запросов в минуту. Модель одна — openai-fast (gpt-oss-20b).',
             moonshot: 'Kimi (Moonshot, Китай). CORS есть, при регистрации дают стартовые кредиты. Ключ sk-… .',
             stepfun: 'StepFun (Китай). CORS есть, есть бесплатные модели step-2-mini. Регистрация по телефону.',
@@ -989,8 +998,9 @@
             'llama3.3': 128000, 'llama3.1': 128000, 'qwen': 131072, 'gpt-oss': 131072 };
 
         /* одна точка правды: номер версии виден в настройках, а не только в переписке */
-        const APP_VERSION = '6.4.0';
+        const APP_VERSION = '6.4.1';
         const VERSION_LOG = [
+            ['6.4.1', 'Добавлен OVHcloud AI: 13 моделей в каталоге бесплатны, разговорная из них Olala-mini. Ключ нужен обязательно — без него проходит ровно один запрос на IP. GitHub Models помечен как закрытый: сервис выключен 30.07.2026.'],
             ['6.4.0', 'Точный расчёт: примеры вроде «7-8=» считает код, а не модель — маленькая локальная модель вычитание не умеет и отвечала «7». Подсветка совпадения при переходе из поиска, починены два падения в списке чатов.'],
             ['6.3.0', 'Приложение ставится на телефон: иконка на экране «Домой», запуск без адресной строки, офлайн-оболочка. При выходе новой версии чат предлагает обновиться.'],
             ['6.2.0', 'Ключи закодированы: GitHub больше не блокирует заливку (Secret scanning искал строки sk-… и gsk_…). При старте ключи раскрываются в памяти, работают как раньше.'],
@@ -2888,7 +2898,7 @@ function applyMode(name, silent, forcePrompt) {
             zhipu: 'Zhipu GLM', siliconflow: 'SiliconFlow', vsegpt: 'VseGPT',
             proxyapi: 'ProxyAPI', bothub: 'BotHub', sk: 'DeepSeek/Qwen?', orvse: 'OpenRouter/VseGPT?', unknown: 'выберите сервис',
             gigachat: 'GigaChat', local: 'Локально (без сети)', pollinations: 'Pollinations (без ключа)', moonshot: 'Kimi / Moonshot', stepfun: 'StepFun', hunyuan: 'Tencent Hunyuan',
-            deepinfra: 'DeepInfra', orcarouter: 'OrcaRouter', polza: 'Polza AI', openai: 'OpenAI'
+            deepinfra: 'DeepInfra', orcarouter: 'OrcaRouter', polza: 'Polza AI', openai: 'OpenAI', ovh: 'OVHcloud AI'
         };
 
         /* от быстрого к медленному: Cerebras и Groq отвечают за доли секунды,
@@ -2896,7 +2906,7 @@ function applyMode(name, silent, forcePrompt) {
            DeepSeek и PlusVibe — когда есть баланс. */
         /* local — последним: он медленнее облака, но работает, когда сети нет */
         const FAST_ORDER = ['cerebras', 'groq', 'gigachat', 'pollinations', 'google', 'mistral', 'zhipu', 'siliconflow', 'qwen', 'github',
-                            'moonshot', 'stepfun', 'hunyuan', 'deepinfra', 'orcarouter', 'vsegpt', 'proxyapi', 'bothub', 'polza',
+                            'moonshot', 'stepfun', 'hunyuan', 'deepinfra', 'orcarouter', 'ovh', 'vsegpt', 'proxyapi', 'bothub', 'polza',
                             'openrouter', 'deepseek', 'plusvibe', 'ollama', 'custom', 'local'];
 
         /* что пробовать у провайдера, если список моделей ещё не загружали:

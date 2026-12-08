@@ -394,7 +394,7 @@
         /* 3.1.0: подсказки больше не висят над полем ввода — они всплывают сверху,
            под шапкой, и не мешают печатать даже с открытой клавиатурой */
         .toast {
-            position: fixed; top: calc(64px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%) translateY(-150%);
+            position: fixed; top: calc(112px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%) translateY(-150%);
             background: var(--panel2); color: var(--text); padding: 0.6rem 1rem; border-radius: var(--radius);
             box-shadow: 0 6px 20px rgba(0,0,0,0.5); font-size: 0.8125rem; transition: transform 0.25s ease-out;
             z-index: 100; display: none; align-items: center; gap: 0.75rem; border: 1px solid var(--border);
@@ -527,6 +527,11 @@
         .router-bar[hidden] { display: none !important; }
         .router-bar.ok { color: var(--ok); border-color: var(--ok); }
         .router-bar.warn { color: #e0a33a; border-color: #e0a33a; }
+        /* 7.0.0: четыре режима должны влезать в строку на телефоне */
+        @media (max-width: 430px) {
+            .top-chips { gap: 4px; padding: 6px 8px 8px; }
+            .top-chips .chip { font-size: 12px; padding: 6px 9px; }
+        }
         @media (prefers-reduced-motion: reduce) {
             html, .chat-area { scroll-behavior: auto !important; }
             * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
@@ -540,6 +545,7 @@
             <h1 id="hdrTitle">Free AI Chat</h1>
             <div class="hdr-pill">
                 <button id="exportBtn" aria-label="Экспорт в Markdown" title="Экспорт чата">⬇️</button>
+                <button id="filesOpen" class="only-server" aria-label="Файлы на сервере" title="Файлы на сервере">📁</button>
                 <button id="settingsToggle" aria-label="Настройки" aria-expanded="false" title="Настройки (Esc)">⚙️</button>
             </div>
         </header>
@@ -860,7 +866,7 @@
 
         <footer class="input-area">
             <div class="attachments-preview" id="attachmentsPreview"></div>
-            <div class="net-switch" id="netSwitch" role="tablist" aria-label="Онлайн или офлайн">
+            <div class="net-switch only-model" id="netSwitch" role="tablist" aria-label="Онлайн или офлайн">
                 <button type="button" class="net-btn active" role="tab" data-net="online" aria-selected="true">🌐 Онлайн</button>
                 <button type="button" class="net-btn" role="tab" data-net="offline" aria-selected="false">📴 Офлайн</button>
             </div>
@@ -896,7 +902,6 @@
                     <span class="token-remaining" id="tokensRemaining">Осталось: —</span>
                 </div>
                 <span class="text-xs text-muted only-model" id="modelContextInfo">Модель не выбрана</span>
-                <button type="button" class="chip only-server" id="filesOpen" title="Файлы на сервере">📁 Файлы</button>
                 <button class="scroll-down" id="scrollDown" aria-label="К последнему сообщению" title="Вниз">↓</button>
             </div>
         </footer>
@@ -1771,6 +1776,14 @@ function jumpToMessage(index, query) {
                 '<div class="hero-sub" id="heroSub"></div>';
             els.emptyState.hidden = false;
             const sub = els.emptyState.querySelector('#heroSub');
+            if (currentMode === 'server') {
+                const title = els.emptyState.querySelector('.hero-title');
+                if (title) title.textContent = agnReady() ? 'Сервер на связи' : 'Сервер не подключён';
+                if (sub) sub.textContent = agnReady()
+                    ? 'Напишите задачу: агент сделает файлы, покажет их кнопкой «📁 Файлы» и пришлёт готовое.'
+                    : 'Откройте ⚙️ → «🛠 Сервер», укажите адрес и пароль — после этого режим заработает.';
+                return;
+            }
             if (sub) sub.textContent = routeReady()
                 ? 'В очереди ' + pooledKeys.length + ' ' + plural(pooledKeys.length, 'ключ', 'ключа', 'ключей') + ' — просто напишите сообщение.'
                 : 'Уже работает: Pollinations отвечает бесплатно и без ключа. Добавьте ключи в ⚙️ — подключится остальное.';
@@ -2979,7 +2992,11 @@ function jumpToMessage(index, query) {
                 els.toast.appendChild(btn);
             }
             const head = document.querySelector('.header');
-            if (head) els.toast.style.top = Math.round(head.getBoundingClientRect().bottom + 8) + 'px';
+            if (head) {
+                const chips = document.getElementById('topChips');
+                const below = chips && !chips.hidden ? chips.getBoundingClientRect().bottom : head.getBoundingClientRect().bottom;
+                els.toast.style.top = Math.round(Math.max(below, head.getBoundingClientRect().bottom) + 8) + 'px';
+            }
             els.toast.classList.add('show');
             toastTimeout = setTimeout(() => els.toast.classList.remove('show'), duration);
         }
@@ -3067,10 +3084,15 @@ function applyMode(name, silent, forcePrompt) {
             if (note) note.textContent = m.human;
             const mp = document.getElementById('modePill');
             if (mp) { mp.textContent = m.label; mp.title = m.human; mp.setAttribute('aria-label', 'Режим. ' + m.human); }
-            document.querySelectorAll('.mode-chip').forEach(ch => ch.classList.toggle('active', ch.dataset.mode === currentMode));
+            document.querySelectorAll('.mode-chip').forEach(ch => {
+                const on = ch.dataset.mode === currentMode;
+                ch.classList.toggle('active', on);
+                if (on && ch.scrollIntoView) { try { ch.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); } catch (_) { ch.scrollIntoView(); } }
+            });
             /* 7.0.0: режим прячет то, что в нём не работает:
                в «Сервере» нет ни модели, ни ключей, ни навыков — и не показываем */
             document.body.classList.toggle('mode-server', currentMode === 'server');
+            if (!state.messages.length) { try { showEmpty(); } catch (_) {} }
             if (currentMode === 'server' && typeof agnReady === 'function') {
                 if (agnReady()) fmLoad(ST.get(AGN.path, ''));
                 agnPaint(agnReady() ? 'Подключён · ' + agnUrl() : 'не подключён');

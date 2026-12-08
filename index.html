@@ -79,7 +79,7 @@
                           flex-shrink: 0; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
         .settings-panel.open { display: flex; }
         /* настройки: переключатель разделов сверху, раздел — карточками */
-        .set-tabs { position: sticky; top: -2px; z-index: 2; display: grid; grid-template-columns: repeat(3, 1fr);
+        .set-tabs { position: sticky; top: -2px; z-index: 2; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
                     gap: 4px; padding: 4px; background: var(--panel2); border: 1px solid var(--border);
                     border-radius: 14px; margin: -2px -2px 2px; }
         .set-tab { appearance: none; border: 0; background: transparent; color: var(--muted); cursor: pointer;
@@ -130,6 +130,27 @@
         .reach-no { color: var(--bad); }
         .reach-note { font-size: 11.5px; color: var(--muted); line-height: 1.4; padding-top: 4px; }
         /* библиотека промптов: нижняя шторка */
+        /* 7.0.0: режимы прячут то, что в них не работает.
+           В режиме «Сервер» нет ни модели, ни ключей, ни навыков — их и не видно. */
+        body.mode-server .only-model { display: none !important; }
+        body:not(.mode-server) .only-server { display: none !important; }
+        body.mode-server .active-skills { display: none !important; }
+        /* файловый менеджер */
+        .fm-crumbs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+        .fm-crumbs button { appearance: none; border: 0; background: var(--panel2); color: var(--text); border-radius: 8px; padding: 4px 8px; font-size: 12px; cursor: pointer; }
+        .fm-list { display: flex; flex-direction: column; gap: 2px; }
+        .fm-row { display: flex; align-items: center; gap: 10px; padding: 10px 8px; border-radius: 10px; }
+        .fm-row:active { background: var(--panel2); }
+        .fm-ico { font-size: 18px; flex: 0 0 auto; width: 22px; text-align: center; }
+        .fm-name { flex: 1; min-width: 0; text-align: left; color: var(--text); font-size: 14px;
+                   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border: 0; padding: 0; cursor: pointer; }
+        .fm-sub { font-size: 11px; color: var(--muted); flex: 0 0 auto; }
+        .fm-act { appearance: none; border: 0; background: var(--panel2); color: var(--text); border-radius: 8px;
+                  padding: 6px 9px; font-size: 13px; flex: 0 0 auto; cursor: pointer; }
+        .fm-act:active { filter: brightness(1.25); }
+        .fm-empty { text-align: center; color: var(--muted); font-size: 13px; padding: 26px 10px; }
+        .fm-up { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+        .fm-up .btn-icon { flex: 1 1 auto; }
         .sheet-back { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 60; }
         .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; display: flex; flex-direction: column;
                  max-height: 84vh; max-height: min(84vh, 84dvh); background: var(--panel);
@@ -550,15 +571,17 @@
             <button type="button" class="chip mode-chip" data-mode="chat">💬 Чат</button>
             <button type="button" class="chip mode-chip" data-mode="code">💻 Код</button>
             <button type="button" class="chip mode-chip" data-mode="study">📚 Учёба</button>
-            <button type="button" class="chip" id="pillThink" aria-pressed="false" title="Модель рассуждает пошагово; размышления показываются отдельно">✦ Думать</button>
+            <button type="button" class="chip mode-chip" data-mode="server" title="Задача моему серверу: файлы, команды, поиск">🛠 Сервер</button>
+            <button type="button" class="chip only-model" id="pillThink" aria-pressed="false" title="Модель рассуждает пошагово; размышления показываются отдельно">✦ Думать</button>
         </div>
         <div class="active-skills" id="activeSkillsContainer" aria-label="Активные навыки"></div>
 
         <aside class="settings-panel" id="settingsPanel" aria-hidden="true" aria-label="Настройки">
             <div class="set-tabs" role="tablist" aria-label="Разделы настроек">
-                <button type="button" class="set-tab active" role="tab" id="setTab-main" aria-selected="true" aria-controls="setBody-main" data-set="main">🔑 Ключи</button>
-                <button type="button" class="set-tab" role="tab" id="setTab-talk" aria-selected="false" aria-controls="setBody-talk" data-set="talk">💬 Стиль</button>
+                <button type="button" class="set-tab active only-model" role="tab" id="setTab-main" aria-selected="true" aria-controls="setBody-main" data-set="main">🔑 Ключи</button>
+                <button type="button" class="set-tab only-model" role="tab" id="setTab-talk" aria-selected="false" aria-controls="setBody-talk" data-set="talk">💬 Стиль</button>
                 <button type="button" class="set-tab" role="tab" id="setTab-mem" aria-selected="false" aria-controls="setBody-mem" data-set="mem">🧠 Память</button>
+                <button type="button" class="set-tab" role="tab" id="setTab-agent" aria-selected="false" aria-controls="setBody-agent" data-set="agent">🛠 Сервер</button>
             </div>
 
             <div class="set-body active" id="setBody-main" role="tabpanel" aria-labelledby="setTab-main">
@@ -792,6 +815,38 @@
                     </div>
                 </div>
             </div>
+            <div class="set-body" id="setBody-agent" role="tabpanel" aria-labelledby="setTab-agent" hidden>
+                <div class="set-card">
+                    <div class="set-card-title">Мой серверный агент</div>
+                    <div class="form-group">
+                        <label for="agentUrl">Адрес</label>
+                        <input type="url" id="agentUrl" class="form-control" placeholder="https://kiber-agent.tail2190b7.ts.net" autocomplete="off" spellcheck="false" inputmode="url">
+                        <label for="agentPw">Пароль</label>
+                        <input type="password" id="agentPw" class="form-control" placeholder="пароль доступа" autocomplete="current-password">
+                        <div class="model-tools">
+                            <button type="button" class="btn-icon" id="agentLogin">Войти</button>
+                            <button type="button" class="btn-icon" id="agentLogout">Выйти</button>
+                        </div>
+                        <div id="agentStatus" class="text-xs text-muted" aria-live="polite">не подключён</div>
+                        <span class="text-xs text-muted">Режим «🛠 Сервер» отправляет задачу туда: агент читает файлы, запускает команды, ищет в сети. Пароль хранится только в этом браузере.</span>
+                    </div>
+                </div>
+                <div class="set-card">
+                    <div class="set-card-title">Ключи агента</div>
+                    <div class="form-group">
+                        <span class="text-xs text-muted">Сервер сначала проверит ключ, потом запишет. Пустое поле — не менять.</span>
+                        <div id="agentKeys" class="pool-list"></div>
+                    </div>
+                </div>
+                <div class="set-card">
+                    <div class="set-card-title">Обслуживание</div>
+                    <div class="model-tools">
+                        <button type="button" class="btn-icon" id="agentRestart">Перезапустить</button>
+                        <button type="button" class="btn-icon" id="agentUsage">Расход</button>
+                    </div>
+                    <div id="agentInfo" class="text-xs text-muted"></div>
+                </div>
+            </div>
             <div class="set-version">
                 <span id="appVersion">Кибер-Чат</span> ·
                 <button type="button" class="linklike" id="verCheck">что нового</button>
@@ -815,20 +870,20 @@
                 <textarea id="userInput" class="chat-input" placeholder="Напишите сообщение…" rows="1" aria-label="Введите сообщение"></textarea>
                 <div class="input-row">
                     <div class="input-pills">
-                        <button type="button" class="pill pill-model" id="modelPill" aria-haspopup="dialog" title="Выбрать модель">
+                        <button type="button" class="pill pill-model only-model" id="modelPill" aria-haspopup="dialog" title="Выбрать модель">
                             <span class="pill-dot" aria-hidden="true"></span><span id="modelPillName">модель</span>
                         </button>
-                        <button type="button" class="pill" id="pillAgent" aria-pressed="false" aria-label="Агент: большой файл раздаётся всем бесплатным моделям, отчёт собирается один" title="Большой файл не влезает ни в одну модель — агент режет его на куски, раздаёт всем бесплатным сервисам и собирает один отчёт">
+                        <button type="button" class="pill only-model" id="pillAgent" aria-pressed="false" aria-label="Агент: большой файл раздаётся всем бесплатным моделям, отчёт собирается один" title="Большой файл не влезает ни в одну модель — агент режет его на куски, раздаёт всем бесплатным сервисам и собирает один отчёт">
                             <span class="ico" aria-hidden="true">🧩</span> Агент
                         </button>
-                        <button type="button" class="pill" id="pillImage" aria-pressed="false" aria-label="Рисовать: следующий запрос станет картинкой" title="Следующий запрос станет картинкой">🎨 Картинка</button>
-                        <button type="button" class="pill" id="promptPill" aria-haspopup="dialog" title="Библиотека промптов">📚 Промпты</button>
-                    <button type="button" class="pill" id="pillSearch" aria-pressed="false" aria-label="Поиск: перед ответом найдёт факты в Википедии" title="Перед ответом найдёт факты в Википедии и подложит их модели">
+                        <button type="button" class="pill only-model" id="pillImage" aria-pressed="false" aria-label="Рисовать: следующий запрос станет картинкой" title="Следующий запрос станет картинкой">🎨 Картинка</button>
+                        <button type="button" class="pill only-model" id="promptPill" aria-haspopup="dialog" title="Библиотека промптов">📚 Промпты</button>
+                    <button type="button" class="pill only-model" id="pillSearch" aria-pressed="false" aria-label="Поиск: перед ответом найдёт факты в Википедии" title="Перед ответом найдёт факты в Википедии и подложит их модели">
                             <span class="ico" aria-hidden="true">🌐</span> Поиск
                         </button>
                     </div>
                     <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
-                    <button type="button" class="btn-attach" id="attachBtn" aria-label="Прикрепить файл" title="Прикрепить">＋</button>
+                    <button type="button" class="btn-attach only-model" id="attachBtn" aria-label="Прикрепить файл" title="Прикрепить">＋</button>
                     <button type="button" class="btn-mic" id="micBtn" aria-label="Голосовой ввод" title="Голос">🎤</button>
                     <button type="submit" class="btn-send" id="sendBtn" aria-label="Отправить" disabled title="Выберите модель и введите ключ">↑</button>
                     <button type="button" class="btn-stop" id="stopBtn" aria-label="Остановить">■</button>
@@ -836,16 +891,35 @@
             </form>
             <div class="router-bar" id="routerBar" hidden></div>
             <div class="stats-bar">
-                <div class="token-counter">
+                <div class="token-counter only-model">
                     <span>📊 Токенов: <b id="tokensUsed">0</b></span>
                     <span class="token-remaining" id="tokensRemaining">Осталось: —</span>
                 </div>
-                <span class="text-xs text-muted" id="modelContextInfo">Модель не выбрана</span>
+                <span class="text-xs text-muted only-model" id="modelContextInfo">Модель не выбрана</span>
+                <button type="button" class="chip only-server" id="filesOpen" title="Файлы на сервере">📁 Файлы</button>
                 <button class="scroll-down" id="scrollDown" aria-label="К последнему сообщению" title="Вниз">↓</button>
             </div>
         </footer>
     </div>
 
+    <div class="sheet-back" id="filesBack" hidden></div>
+    <section class="sheet" id="filesSheet" role="dialog" aria-modal="true" aria-labelledby="filesTitle" aria-hidden="true" hidden>
+        <div class="sheet-head">
+            <b id="filesTitle">📁 Файлы агента</b>
+            <button type="button" class="sheet-x" id="filesClose" aria-label="Закрыть">✕</button>
+        </div>
+        <div class="fm-crumbs" id="filesCrumbs"></div>
+        <div class="fm-up">
+            <button type="button" class="btn-icon" id="filesOutbox">📥 Забрать из outbox</button>
+            <button type="button" class="btn-icon" id="filesUploadBtn">⬆️ Загрузить</button>
+            <button type="button" class="btn-icon" id="filesZip">🗜 Архив папки</button>
+        </div>
+        <input type="file" id="filesUploadInput" hidden multiple>
+        <div class="prompt-list" id="filesList" aria-live="polite"></div>
+        <div class="sheet-foot">
+            <span class="text-xs text-muted">Готовые файлы агент кладёт в <b>outbox</b>. Кнопка «Забрать из outbox» переносит их сюда — откуда их можно скачать.</span>
+        </div>
+    </section>
     <div class="sheet-back" id="modelBack" hidden></div>
     <section class="sheet" id="modelSheet" role="dialog" aria-modal="true" aria-labelledby="modelTitle" aria-hidden="true" hidden>
         <div class="sheet-head">
@@ -1036,8 +1110,9 @@
             'llama3.3': 128000, 'llama3.1': 128000, 'qwen': 131072, 'gpt-oss': 131072 };
 
         /* одна точка правды: номер версии виден в настройках, а не только в переписке */
-        const APP_VERSION = '6.9.0';
+        const APP_VERSION = '7.0.0';
         const VERSION_LOG = [
+            ['7.0.0', 'Серверный агент в чате: режим «🛠 Сервер» отправляет задачу на мой VPS — он читает файлы, запускает команды, ищет в сети. Менеджер файлов: готовое забирается кнопкой «📁 Файлы», своё загружается туда же, папка качается архивом. Режимы теперь прячут лишнее: в «Сервере» нет модели, ключей и навыков. Исправлено пустое сообщение у «думающих» моделей.'],
             ['6.9.0', 'Проверка моста больше не висит: таймаут 8 секунд и внятная причина. Адрес моста приводится к виду /p — если вставили ссылку /health?geo=1, она молча ломала все запросы. Проверка теперь шлёт и настоящий запрос через мост, а не только /health.'],
             ['6.8.0', 'Добавлен ModelScope (魔搭, Alibaba Cloud): 40 моделей, CORS отдаёт, токен ms-… определяется автоматически. Учтите: для чата нужна привязка аккаунта Alibaba Cloud с китайской верификацией, иначе сервис отвечает 403.'],
             ['6.7.0', 'Мост развёрнут на Cloudflare и вписан по умолчанию: сервисы без CORS (Groq, Cerebras, Zhipu, GigaChat) и заблокированные по стране (OpenAI, Google) теперь работают без ручной настройки.'],
@@ -1717,6 +1792,8 @@ function jumpToMessage(index, query) {
             return pooledKeys.some(k => k.status !== 'bad' && !(k.coolUntil > now));
         }
         function canSend() {
+            /* 7.0.0: в режиме «Сервер» ни ключ, ни модель не нужны — только вход */
+            if (currentMode === 'server') return agnReady();
             const ok = state.keyStatus === 'valid';
             return (ok && !!els.model.value) || routeReady();
         }
@@ -2222,7 +2299,7 @@ function jumpToMessage(index, query) {
             });
         }
 
-        const SET_TABS = ['main', 'talk', 'mem'];
+        const SET_TABS = ['main', 'talk', 'mem', 'agent'];
         /* старые закладки 'model'/'keys' вели в разделы, которых больше нет */
         const SET_ALIAS = { model: 'main', keys: 'main' };
         function setTabOpen(name, focus) {
@@ -2443,6 +2520,10 @@ function jumpToMessage(index, query) {
                даже когда работает очередь без ключей (Pollinations) — кнопка активна, а текст врёт */
             const ready = canSend() && !state.isGenerating;
             els.sendBtn.disabled = !ready;
+            if (currentMode === 'server') {
+                els.sendBtn.title = ready ? 'Отправить агенту (Ctrl+Enter)' : 'Войдите: настройки → 🛠 Сервер';
+                return;
+            }
             els.sendBtn.title = state.status === 'loading' ? 'Жду ответа…'
                 : ready ? 'Отправить (Ctrl+Enter)'
                 : state.keyStatus === 'checking' ? 'Проверяю ключ…'
@@ -2960,7 +3041,9 @@ function jumpToMessage(index, query) {
             code:  { label: '💻 Код',  human: 'Готовые фрагменты целиком, без сокращений многоточиями.',
                      skills: ['code-review'], prompt: 'Ты помогаешь писать код. Давай готовые фрагменты целиком, никогда не сокращай код многоточиями, указывай язык в блоке кода. Если видишь ошибку — сначала причина, потом исправление.' },
             study: { label: '📚 Учёба', human: 'Объяснения по шагам, простым языком, с проверкой понимания.',
-                     skills: ['concise'], prompt: 'Объясняй по шагам, простыми словами, с примером. В конце — короткий вопрос на проверку понимания.' }
+                     skills: ['concise'], prompt: 'Объясняй по шагам, простыми словами, с примером. В конце — короткий вопрос на проверку понимания.' },
+            server: { label: '🛠 Сервер', human: 'Задача уходит на мой сервер: файлы, команды, поиск.',
+                     skills: [], prompt: '', remote: true }
         };
         let currentMode = 'chat';
 function applyMode(name, silent, forcePrompt) {
@@ -2985,6 +3068,14 @@ function applyMode(name, silent, forcePrompt) {
             const mp = document.getElementById('modePill');
             if (mp) { mp.textContent = m.label; mp.title = m.human; mp.setAttribute('aria-label', 'Режим. ' + m.human); }
             document.querySelectorAll('.mode-chip').forEach(ch => ch.classList.toggle('active', ch.dataset.mode === currentMode));
+            /* 7.0.0: режим прячет то, что в нём не работает:
+               в «Сервере» нет ни модели, ни ключей, ни навыков — и не показываем */
+            document.body.classList.toggle('mode-server', currentMode === 'server');
+            if (currentMode === 'server' && typeof agnReady === 'function') {
+                if (agnReady()) fmLoad(ST.get(AGN.path, ''));
+                agnPaint(agnReady() ? 'Подключён · ' + agnUrl() : 'не подключён');
+            }
+            if (typeof updateSendState === 'function') updateSendState();
             if (!silent) showToast('Режим: ' + m.label);
         }
         const PROVIDER_LABEL = {
@@ -4733,7 +4824,15 @@ function applyMode(name, silent, forcePrompt) {
                         /* рассуждения «думающих» моделей — отдельно: раньше они
                            вываливались в ответ («Хм, пользователь поздоровался…») */
                         if (delta) { endRace(); text += delta; onDelta && onDelta(delta); }
-                        else if (rc) { reasoning += rc; onReasoning && onReasoning(rc); }
+                        else if (rc) {
+                            reasoning += rc;
+                            /* 7.0.0: у «думающих» моделей (PlusVibe, GLM) весь ответ может
+                               уйти в reasoning_content, а content остаться пустым — раньше
+                               это выглядело как пустое сообщение. Теперь рассуждения
+                               сразу видны как «думает», а если текста так и не будет —
+                               они и станут ответом. */
+                            if (!text) onReasoning && onReasoning(rc);
+                        }
                         if (p.usage) usage = p.usage;
                         if (p.choices && p.choices[0] && p.choices[0].finish_reason) finish = p.choices[0].finish_reason;
                     } catch (e) { /* кусок разорван между пакетами — не беда */ }
@@ -4923,6 +5022,9 @@ function applyMode(name, silent, forcePrompt) {
             e.preventDefault();
             const text = els.userInput.value.trim();
             if ((!text && state.attachments.length === 0) || state.isGenerating) return;
+
+            /* 7.0.0: режим «Сервер» — задача уходит на VPS, обычный перебор моделей не участвует */
+            if (currentMode === 'server') { serverAgentSend(text); return; }
 
             const attachments = [...state.attachments];
             state.attachments = [];
@@ -5876,6 +5978,426 @@ function applyMode(name, silent, forcePrompt) {
             }
         }
 
+
+        /* ============================================================
+           7.0.0 — СЕРВЕРНЫЙ АГЕНТ И ФАЙЛЫ
+           Задача уходит на мой VPS (OpenClaw): он читает файлы, запускает
+           команды, ищет в сети. Вход по паролю -> тикет (Bearer), чтобы
+           работало и со страницы, открытой файлом.
+           Плюс менеджер файлов: скачать готовое, загрузить своё, забрать архивом.
+           ============================================================ */
+        const AGN = { url: 'agentUrl', pw: 'agentPw', ticket: 'agentTicket', path: 'agentPath' };
+        function agnUrl() { return String(ST.get(AGN.url, '') || '').trim().replace(/\/+$/, ''); }
+        function agnTicket() { return String(ST.get(AGN.ticket, '') || ''); }
+        function agnReady() { return !!(agnUrl() && agnTicket()); }
+
+        function agnPaint(msg, bad) {
+            const el = document.getElementById('agentStatus');
+            if (!el) return;
+            if (msg != null) el.textContent = msg;
+            el.style.color = bad ? 'var(--bad)' : (agnReady() ? 'var(--ok)' : 'var(--muted)');
+        }
+        async function agnApi(path, opts = {}) {
+            const base = agnUrl();
+            if (!base) throw new Error('не указан адрес сервера');
+            const headers = Object.assign({}, opts.headers || {});
+            if (!(opts.body instanceof FormData)) headers['Content-Type'] = 'application/json';
+            const t = agnTicket();
+            if (t) headers['Authorization'] = 'Bearer ' + t;
+            const r = await fetch(base + path, Object.assign({}, opts, { headers }));
+            if (r.status === 401) throw new Error('вход не принят — проверьте пароль');
+            if (!r.ok) {
+                let m = 'HTTP ' + r.status;
+                try { const j = await r.json(); m = j.detail || m; } catch (_) {}
+                throw new Error(m);
+            }
+            return r;
+        }
+        const agnJson = async (p, o) => (await agnApi(p, o)).json();
+
+        async function agnLogin() {
+            const urlEl = document.getElementById('agentUrl'), pwEl = document.getElementById('agentPw');
+            const url = (urlEl && urlEl.value || '').trim().replace(/\/+$/, '');
+            const pw = (pwEl && pwEl.value || '').trim();
+            if (!url) { agnPaint('Укажите адрес', true); return; }
+            if (!pw) { agnPaint('Введите пароль', true); return; }
+            ST.set(AGN.url, url);
+            agnPaint('Вхожу…');
+            try {
+                const r = await fetch(url + '/api/ticket', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password: pw })
+                });
+                if (r.status === 401) { agnPaint('Неверный пароль', true); return; }
+                if (!r.ok) { agnPaint('Сервер ответил HTTP ' + r.status, true); return; }
+                const d = await r.json();
+                ST.set(AGN.ticket, d.ticket);
+                ST.set(AGN.pw, pw);
+                if (pwEl) pwEl.value = '';
+                agnPaint('Подключён · ' + url);
+                agnKeysLoad(); agnUsage();
+                if (currentMode === 'server') fmLoad(ST.get(AGN.path, ''));
+                updateSendState();
+            } catch (e) {
+                const mixed = location.protocol === 'https:' && /^http:\/\//i.test(agnUrl());
+                agnPaint('Нет связи: ' + e.message + (mixed ? ' — страница по https не пустит http-адрес' : ''), true);
+            }
+        }
+        function agnLogout() {
+            ST.del(AGN.ticket); ST.del(AGN.pw);
+            agnPaint('не подключён');
+            const box = document.getElementById('agentKeys'); if (box) box.innerHTML = '';
+            const inf = document.getElementById('agentInfo'); if (inf) inf.textContent = '';
+            const fl = document.getElementById('filesList'); if (fl) fl.innerHTML = '';
+            updateSendState();
+        }
+
+        async function agnKeysLoad() {
+            const box = document.getElementById('agentKeys');
+            if (!box) return;
+            box.innerHTML = '<span class="text-xs text-muted">загружаю…</span>';
+            try {
+                const d = await agnJson('/api/keys');
+                box.innerHTML = '';
+                d.keys.forEach(k => {
+                    const row = document.createElement('div');
+                    row.style.cssText = 'padding:8px 0;border-bottom:1px solid var(--border)';
+                    const head = document.createElement('div');
+                    head.style.cssText = 'font-size:13px;margin-bottom:6px';
+                    head.textContent = k.label + ' ';
+                    const st = document.createElement('span');
+                    st.className = 'text-xs text-muted';
+                    st.textContent = k.set ? ('задан: ' + k.value) : 'не задан';
+                    head.appendChild(st);
+                    const tools = document.createElement('div');
+                    tools.className = 'model-tools';
+                    tools.style.cssText = 'align-items:center;gap:6px';
+                    const inp = document.createElement('input');
+                    inp.type = 'text'; inp.className = 'form-control'; inp.style.cssText = 'flex:1;min-width:0';
+                    inp.placeholder = k.set ? 'новое значение' : 'вставьте значение';
+                    inp.autocomplete = 'off'; inp.spellcheck = false;
+                    const btn = document.createElement('button');
+                    btn.type = 'button'; btn.className = 'btn-icon'; btn.style.flex = '0 0 auto'; btn.textContent = 'Сохранить';
+                    btn.onclick = () => agnKeySave(k.name, inp, btn);
+                    tools.append(inp, btn);
+                    row.append(head, tools);
+                    box.appendChild(row);
+                });
+            } catch (e) {
+                box.innerHTML = '<span class="text-xs" style="color:var(--bad)">' + e.message + '</span>';
+            }
+        }
+        async function agnKeySave(name, inp, btn) {
+            const val = (inp.value || '').trim();
+            if (!val) { showToast('Пустое поле'); return; }
+            const old = btn.textContent; btn.textContent = '…'; btn.disabled = true;
+            try {
+                const r = await agnJson('/api/keys', { method: 'POST', body: JSON.stringify({ name, value: val }) });
+                if (r.saved) { showToast('✅ Сохранено. ' + ((r.check && r.check.message) || '')); agnKeysLoad(); }
+                else showToast('❌ Не сохранил: ' + ((r.check && r.check.message) || 'ключ не принят'), 5000);
+            } catch (e) { showToast('❌ ' + e.message, 4000); }
+            btn.textContent = old; btn.disabled = false;
+        }
+        async function agnRestart() {
+            showToast('Перезапускаю агента…', 3000);
+            try { const r = await agnJson('/api/restart', { method: 'POST' }); showToast((r.ok ? '✅ ' : '⚠️ ') + r.message, 5000); }
+            catch (e) { showToast('❌ ' + e.message, 4000); }
+        }
+        async function agnUsage() {
+            const inf = document.getElementById('agentInfo');
+            if (!inf) return;
+            try {
+                const u = await agnJson('/api/usage');
+                inf.textContent = 'За сутки: ' + u.today.tokens.toLocaleString('ru-RU') + ' токенов · ответов ' + u.today.requests +
+                    ' · баланс: ' + (u.balance != null ? u.balance + ' ' + u.currency : 'недоступен');
+            } catch (e) { inf.textContent = 'Расход не получен: ' + e.message; }
+        }
+
+        /* --- менеджер файлов --- */
+        function fmSize(n) {
+            if (n < 1024) return n + ' Б';
+            if (n < 1048576) return (n / 1024).toFixed(0) + ' КБ';
+            if (n < 1073741824) return (n / 1048576).toFixed(1) + ' МБ';
+            return (n / 1073741824).toFixed(1) + ' ГБ';
+        }
+        function fmOpen() {
+            const back = document.getElementById('filesBack'), sheet = document.getElementById('filesSheet');
+            if (back) back.hidden = false;
+            if (sheet) { sheet.hidden = false; sheet.setAttribute('aria-hidden', 'false'); }
+            fmLoad(ST.get(AGN.path, ''));
+        }
+        function fmClose() {
+            const back = document.getElementById('filesBack'), sheet = document.getElementById('filesSheet');
+            if (back) back.hidden = true;
+            if (sheet) { sheet.hidden = true; sheet.setAttribute('aria-hidden', 'true'); }
+        }
+        async function fmLoad(path) {
+            const list = document.getElementById('filesList'), crumbs = document.getElementById('filesCrumbs');
+            if (!list) return;
+            if (!agnReady()) { list.innerHTML = '<div class="fm-empty">Сначала войдите: настройки → 🛠 Сервер</div>'; crumbs.innerHTML = ''; return; }
+            list.innerHTML = '<div class="fm-empty">загружаю…</div>';
+            try {
+                const d = await agnJson('/api/files?path=' + encodeURIComponent(path || ''));
+                ST.set(AGN.path, d.path || '');
+                crumbs.innerHTML = '';
+                const rootBtn = document.createElement('button');
+                rootBtn.textContent = '📁 Файлы';
+                rootBtn.onclick = () => fmLoad('');
+                crumbs.appendChild(rootBtn);
+                (d.path || '').split('/').filter(Boolean).forEach((part, i, arr) => {
+                    const sep = document.createElement('span'); sep.textContent = '/';
+                    const b = document.createElement('button');
+                    b.textContent = part;
+                    const upTo = arr.slice(0, i + 1).join('/');
+                    b.onclick = () => fmLoad(upTo);
+                    crumbs.append(sep, b);
+                });
+                list.innerHTML = '';
+                if (d.parent !== null && d.parent !== undefined && (d.path || '')) {
+                    const up = document.createElement('div');
+                    up.className = 'fm-row';
+                    up.innerHTML = '<span class="fm-ico">↩️</span><button class="fm-name">Наверх</button>';
+                    up.querySelector('.fm-name').onclick = () => fmLoad(d.parent);
+                    list.appendChild(up);
+                }
+                if (!d.items.length) {
+                    const e = document.createElement('div');
+                    e.className = 'fm-empty';
+                    e.textContent = 'Пусто. Сюда можно загрузить файл или забрать готовое из outbox.';
+                    list.appendChild(e);
+                }
+                d.items.forEach(it => {
+                    const row = document.createElement('div');
+                    row.className = 'fm-row';
+                    const ico = document.createElement('span');
+                    ico.className = 'fm-ico';
+                    ico.textContent = it.dir ? '📁' : (/\.(png|jpg|jpeg|gif|webp)$/i.test(it.name) ? '🖼' : '📄');
+                    const name = document.createElement('button');
+                    name.className = 'fm-name';
+                    name.textContent = it.name;
+                    name.title = it.name;
+                    const sub = document.createElement('span');
+                    sub.className = 'fm-sub';
+                    sub.textContent = it.dir ? 'папка' : fmSize(it.size);
+                    row.append(ico, name, sub);
+                    const full = (d.path ? d.path + '/' : '') + it.name;
+                    if (it.dir) {
+                        name.onclick = () => fmLoad(full);
+                        const z = document.createElement('button');
+                        z.className = 'fm-act'; z.textContent = '🗜'; z.title = 'Скачать папку архивом';
+                        z.onclick = () => fmDownloadZip(full);
+                        row.appendChild(z);
+                    } else {
+                        name.onclick = () => fmDownload(full);
+                        const dl = document.createElement('button');
+                        dl.className = 'fm-act'; dl.textContent = '⬇️'; dl.title = 'Скачать';
+                        dl.onclick = () => fmDownload(full);
+                        const del = document.createElement('button');
+                        del.className = 'fm-act'; del.textContent = '🗑'; del.title = 'Удалить';
+                        del.onclick = () => fmDelete(full);
+                        row.append(dl, del);
+                    }
+                    list.appendChild(row);
+                });
+            } catch (e) {
+                list.innerHTML = '';
+                const err = document.createElement('div');
+                err.className = 'fm-empty';
+                err.style.color = 'var(--bad)';
+                err.textContent = e.message;
+                list.appendChild(err);
+            }
+        }
+        async function fmDownload(path) {
+            try {
+                const r = await agnApi('/api/files/get?path=' + encodeURIComponent(path));
+                const blob = await r.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = path.split('/').pop();
+                document.body.appendChild(a); a.click(); a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 4000);
+                showToast('⬇️ ' + a.download);
+            } catch (e) { showToast('❌ ' + e.message, 4000); }
+        }
+        async function fmDownloadZip(path) {
+            try {
+                const r = await agnApi('/api/files/zip?path=' + encodeURIComponent(path));
+                const blob = await r.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = (path.split('/').pop() || 'файлы') + '.zip';
+                document.body.appendChild(a); a.click(); a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 4000);
+                showToast('🗜 ' + a.download);
+            } catch (e) { showToast('❌ ' + e.message, 4000); }
+        }
+        async function fmDelete(path) {
+            if (!confirm('Удалить «' + path + '»?')) return;
+            try {
+                await agnApi('/api/files?path=' + encodeURIComponent(path), { method: 'DELETE' });
+                showToast('Удалено');
+                fmLoad(ST.get(AGN.path, ''));
+            } catch (e) { showToast('❌ ' + e.message, 4000); }
+        }
+        async function fmUpload(file) {
+            const fd = new FormData();
+            fd.append('file', file);
+            const path = ST.get(AGN.path, '') || '';
+            try {
+                showToast('Загружаю ' + file.name + '…', 3000);
+                await agnApi('/api/files/upload?path=' + encodeURIComponent(path), { method: 'POST', body: fd });
+                showToast('✅ ' + file.name);
+                fmLoad(path);
+            } catch (e) { showToast('❌ ' + e.message, 4000); }
+        }
+        async function fmOutbox() {
+            try {
+                const r = await agnJson('/api/outbox/tofiles', { method: 'POST' });
+                if (!r.moved.length) { showToast('В outbox пока пусто'); return; }
+                showToast('📥 Забрал: ' + r.moved.join(', '), 4000);
+                fmLoad('от-агента');
+            } catch (e) { showToast('❌ ' + e.message, 4000); }
+        }
+
+        /* --- сам чат с сервером --- */
+        function agnChatId() { const t = tCur(); return t && t.agentChatId || null; }
+        function agnSetChatId(id) { const t = tCur(); if (t) { t.agentChatId = id; tSync(); } }
+
+        async function agnStream({ messages, chatId, onDelta, onStatus, signal }) {
+            const r = await agnApi('/api/chat', {
+                method: 'POST', signal,
+                body: JSON.stringify({ messages, mode: 'agent', chat_id: chatId || null })
+            });
+            const rd = r.body.getReader(), dec = new TextDecoder();
+            let buf = '', out = '', res = { text: '', tokens: 0, model: '', chatId: null };
+            for (;;) {
+                const { done, value } = await rd.read();
+                if (done) break;
+                buf += dec.decode(value, { stream: true });
+                const parts = buf.split('\n\n'); buf = parts.pop();
+                for (const part of parts) {
+                    const line = part.trim();
+                    if (!line.startsWith('data:')) continue;
+                    let j; try { j = JSON.parse(line.slice(5).trim()); } catch (_) { continue; }
+                    if (j.chat_id && !res.chatId) res.chatId = j.chat_id;
+                    if (j.delta) { out += j.delta; onDelta(out); }
+                    if (j.status && onStatus) onStatus(j.status);
+                    if (j.error) throw new Error(j.error.message || 'ошибка сервера');
+                    if (j.done) {
+                        res.text = j.text || out; res.tokens = j.tokens || 0;
+                        res.model = j.model || 'агент'; res.chatId = j.chat_id || res.chatId;
+                    }
+                }
+            }
+            return res;
+        }
+
+        async function serverAgentSend(text) {
+            if (!agnReady()) { showToast('Сначала войдите: настройки → 🛠 Сервер', 5000); return; }
+            if (!text) return;
+            els.userInput.value = '';
+            ST.del('draft');
+            autoResizeTextarea(els.userInput);
+            if (els.emptyState) els.emptyState.hidden = true;
+
+            const userDiv = appendMessage('user', text, []).closest('.message');
+            const contentDiv = appendMessage('assistant', '', [], true);
+            const assistantDiv = contentDiv.closest('.message');
+            const um = pushMsg({ role: 'user', content: text });
+            if (userDiv) userDiv.dataset.mid = um.id;
+
+            state.isGenerating = true;
+            updateSendState();
+            if (els.stopBtn) els.stopBtn.style.display = 'flex';
+            const controller = new AbortController();
+            state.abortController = controller;
+            let acc = '';
+            try {
+                routeShow('🛠 задача ушла на сервер…', '');
+                const outgoing = state.messages
+                    .filter(m => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content)
+                    .slice(-16)
+                    .map(m => ({ role: m.role, content: m.content }));
+                if (!outgoing.length) outgoing.push({ role: 'user', content: text });
+                const res = await agnStream({
+                    messages: outgoing, chatId: agnChatId(),
+                    onDelta: (all) => { acc = all; contentDiv.textContent = acc; scrollToBottom(); },
+                    onStatus: (st) => routeShow('🛠 ' + st, ''),
+                    signal: controller.signal
+                });
+                acc = res.text || acc;
+                contentDiv.textContent = acc || '—';
+                highlightCodeBlocks(contentDiv);
+                if (res.chatId) agnSetChatId(res.chatId);
+                const am = pushMsg({ role: 'assistant', content: acc });
+                if (assistantDiv) { assistantDiv.dataset.mid = am.id; assistantDiv.classList.remove('streaming'); }
+                state.status = 'ready';
+                state.tokensUsed = (state.tokensUsed || 0) + (res.tokens || 0);
+                state.tokensRemaining = null;
+                tSync(); renderMsgMeta();
+                try { render(); updateTokenUI(); } catch (_) {}
+                routeShow('✅ агент ответил · ' + (res.model || 'сервер') + ' · ' + (res.tokens || 0) + ' ток.', 'ok');
+                agnUsage();
+                /* забрал файл — предложу открыть менеджер */
+                if (/outbox\//.test(acc)) {
+                    const w = document.createElement('div');
+                    w.className = 'msg-tools';
+                    const b = document.createElement('button');
+                    b.type = 'button'; b.className = 'mini-btn'; b.textContent = '📁 Забрать файл';
+                    b.onclick = fmOpen;
+                    w.appendChild(b);
+                    contentDiv.parentElement.appendChild(w);
+                }
+            } catch (e) {
+                if (e.name === 'AbortError') {
+                    contentDiv.textContent = (acc || '') + '\n\n*[Остановлено]*';
+                } else {
+                    contentDiv.textContent = '';
+                    const card = document.createElement('div');
+                    card.className = 'state-card';
+                    const b = document.createElement('b'); b.textContent = 'Агент не ответил';
+                    const err = document.createElement('span'); err.className = 'err'; err.textContent = e.message;
+                    card.append(b, err);
+                    contentDiv.appendChild(card);
+                    routeShow('⛔ ' + e.message, 'warn');
+                }
+            } finally {
+                if (acc && acc !== '—') {
+                    const am = pushMsg({ role: 'assistant', content: acc });
+                    if (assistantDiv) assistantDiv.dataset.mid = am.id;
+                }
+                state.isGenerating = false;
+                if (state.abortController === controller) state.abortController = null;
+                if (assistantDiv) assistantDiv.classList.remove('streaming');
+                updateSendState();
+                if (els.stopBtn) els.stopBtn.style.display = 'none';
+            }
+        }
+
+        function agnInit() {
+            const urlEl = document.getElementById('agentUrl');
+            const pwEl = document.getElementById('agentPw');
+            if (urlEl) urlEl.value = agnUrl() || 'https://kiber-agent.tail2190b7.ts.net';
+            if (pwEl) pwEl.value = ST.get(AGN.pw, '') || '';
+            const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+            bind('agentLogin', agnLogin);
+            bind('agentLogout', agnLogout);
+            bind('agentRestart', agnRestart);
+            bind('agentUsage', agnUsage);
+            bind('filesOpen', fmOpen);
+            bind('filesClose', fmClose);
+            bind('filesBack', fmClose);
+            bind('filesOutbox', fmOutbox);
+            bind('filesZip', () => fmDownloadZip(ST.get(AGN.path, '')));
+            const up = document.getElementById('filesUploadBtn');
+            if (up) up.onclick = () => { const i = document.getElementById('filesUploadInput'); if (i) i.click(); };
+            const fin = document.getElementById('filesUploadInput');
+            if (fin) fin.onchange = () => { [...fin.files].forEach(fmUpload); fin.value = ''; };
+            if (agnReady()) { agnPaint('Подключён · ' + agnUrl()); agnKeysLoad(); agnUsage(); }
+            else agnPaint(agnUrl() ? 'укажите пароль и нажмите «Войти»' : 'не подключён');
+        }
+
         /* наружу — для проверки из консоли и для отладки */
         /* отладка доступна на file:, на localhost и по явному флагу ?aichat_debug=1 —
            иначе на настоящем домене (GitHub Pages) ничего не проверить */
@@ -5903,6 +6425,7 @@ function applyMode(name, silent, forcePrompt) {
             proxyWrap, proxyBase, proxyMode, fetchVia
         };
 
+        agnInit();
         init().catch(e => {
             /* приложение обязано открыться даже если хранилище подвело */
             console.error('init:', e);
